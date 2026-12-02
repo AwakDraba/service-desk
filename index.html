@@ -14,11 +14,15 @@
   textarea[readonly], select:disabled, input[readonly] { background:#f8fafc; cursor:not-allowed; }
   .inp { width:100%; border:1px solid #cbd5e1; border-radius:.5rem; padding:.5rem .75rem; font-size:.875rem; background:#fff; }
   .inp:focus { outline:none; box-shadow:0 0 0 2px #214c91; }
-  .lbl { display:block; font-size:.75rem; font-weight:500; color:#475569; margin-bottom:.25rem; }
+  .lbl { display:block; font-size:.75rem; font-weight:600; color:#475569; margin-bottom:.25rem; }
   .nav-btn { padding:.5rem .9rem; border-radius:.5rem; font-size:.875rem; }
   .nav-btn.active { background:#eff6ff; color:#1d4ed8; font-weight:600; }
   .trend-bar { transition: opacity .15s; } .trend-bar:hover { opacity:.75; }
   .rank-row { transition: background .15s; }
+  .tbl-tight th, .tbl-tight td { width:1%; white-space:nowrap; padding-left:clamp(.75rem,1.2vw,1.25rem); padding-right:clamp(.75rem,1.2vw,1.25rem); }
+  .tbl-tight th:last-child, .tbl-tight td:last-child { width:auto; }
+  .tbl-wide { display:none; } .card-narrow { display:grid; }
+  @media (min-width:1360px) { .tbl-wide { display:block; } .card-narrow { display:none; } }
   .line-clamp-4 { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
   .create-wrap { max-width:48rem; }
   .create-wrap.with-tip { max-width:72rem; }
@@ -55,7 +59,7 @@
 <!-- ================= MAIN APP ================= -->
 <div id="main-app" class="hidden min-h-screen">
   <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
-    <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+    <div class="max-w-[100rem] mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xl">IT</div>
         <div>
@@ -74,28 +78,46 @@
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+  <main class="max-w-[100rem] mx-auto p-4 sm:p-6 lg:p-8">
 
     <!-- ===== LIST VIEW ===== -->
     <section id="list-view" class="space-y-6">
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-        <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-          <h2 class="text-xl font-bold" id="list-title">📋 รายการแจ้งปัญหา</h2>
+        <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h2 class="text-xl font-bold" id="list-title">📋 รายการแจ้งปัญหา</h2>
+            <span id="list-count" class="text-xs font-semibold text-slate-500 bg-slate-100 rounded-full px-2.5 py-1"></span>
+          </div>
           <div class="flex gap-2">
-            <button onclick="loadTickets()" class="px-4 py-3 border border-slate-300 hover:bg-slate-50 rounded-lg text-sm">🔄 รีเฟรช</button>
-            <button onclick="showCreateView()" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-md">➕ แจ้งปัญหาใหม่</button>
+            <button onclick="loadTickets()" class="px-4 py-2.5 border border-slate-300 hover:bg-slate-50 rounded-lg text-sm">🔄 รีเฟรช</button>
+            <button onclick="showCreateView()" class="flex-1 sm:flex-none px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-md">➕ แจ้งปัญหาใหม่</button>
           </div>
         </div>
-        <input id="search-input" oninput="renderTicketList()" placeholder="🔍 ค้นหาจากหมายเลข Incident, หัวข้อ, ประเภท, ผู้แจ้ง หรือผู้รับงาน/ผู้จบงาน..." class="inp">
+        <div id="type-filter-wrap" class="hidden">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-slate-500 mr-1">คัดแยกตาม ITIL:</span>
+            <div id="type-filter-bar" class="flex flex-wrap gap-2"></div>
+            <span class="hidden lg:inline text-[11px] text-slate-400 ml-1">Incident = ระบบ/อุปกรณ์ขัดข้อง · Service Request = คำขอใช้บริการมาตรฐาน</span>
+          </div>
+        </div>
+        <input id="search-input" oninput="renderTicketList()" placeholder="🔍 ค้นหา: เลขที่, หัวข้อ, ประเภท, ผู้แจ้ง, ฝ่าย, ผู้รับงาน, ผู้จบงาน..." class="inp">
         <div id="loading-list" class="hidden text-center py-8 text-slate-500"><div class="spinner mb-2"></div><p class="text-sm">กำลังโหลดข้อมูล...</p></div>
-        <div id="ticket-table-container" class="overflow-x-auto hidden">
-          <table class="w-full text-sm">
-            <thead><tr class="border-b-2 border-slate-200 bg-slate-50 text-left">
-              <th class="px-3 py-2">Incident ID</th><th class="px-3 py-2">หัวข้อเรื่อง</th><th class="px-3 py-2">ประเภทปัญหา</th><th class="px-3 py-2">ผู้แจ้ง</th><th class="px-3 py-2">ผู้รับงาน</th><th class="px-3 py-2">ผู้จบงาน</th>
-              <th class="px-3 py-2">สถานะ</th><th class="px-3 py-2">วันที่แจ้ง</th><th class="px-3 py-2 text-center">ดำเนินการ</th>
-            </tr></thead>
-            <tbody id="ticket-list-body"></tbody>
-          </table>
+        <div id="ticket-table-container" class="hidden">
+          <!-- ตาราง: จอกว้าง (>= 1360px) -->
+          <div class="tbl-wide border border-slate-200 rounded-xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="tbl-tight w-full text-sm">
+                <thead><tr class="bg-slate-50 border-b border-slate-200 text-left text-xs font-semibold text-slate-500">
+                  <th class="px-3 py-2.5 whitespace-nowrap">Incident ID</th><th class="px-3 py-2.5 whitespace-nowrap">หัวข้อเรื่อง</th><th class="px-3 py-2.5 whitespace-nowrap">ประเภทปัญหา</th>
+                  <th class="px-3 py-2.5 whitespace-nowrap">ผู้แจ้ง</th><th class="px-3 py-2.5 whitespace-nowrap">ฝ่าย</th><th class="px-3 py-2.5 whitespace-nowrap">ผู้รับงาน</th><th class="px-3 py-2.5 whitespace-nowrap">ผู้จบงาน</th>
+                  <th class="px-3 py-2.5 whitespace-nowrap">สถานะ</th><th class="px-3 py-2.5 whitespace-nowrap">วันที่แจ้ง</th><th class="px-3 py-2.5 whitespace-nowrap"></th>
+                </tr></thead>
+                <tbody id="ticket-list-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+          <!-- การ์ด: แท็บเล็ต / มือถือ -->
+          <div id="ticket-card-list" class="card-narrow grid-cols-1 md:grid-cols-2 gap-3"></div>
         </div>
         <p id="no-ticket-msg" class="hidden text-center py-8 text-sm text-slate-500">ไม่พบรายการแจ้งปัญหา</p>
       </div>
@@ -111,7 +133,7 @@
         </div>
         <div class="mx-6 mt-6 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm flex flex-wrap items-center justify-between gap-2">
           <span>💡 ปัญหาบางอย่างแก้ได้เองภายในไม่กี่นาที ลองดูคู่มือก่อนแจ้งได้</span>
-          <button type="button" onclick="showKBView()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-semibold">ดูวิธีแก้ปัญหาเบื้องต้น</button>
+          <button type="button" id="kb-toggle-btn" onclick="toggleKBPanel()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-semibold">ดูวิธีแก้ปัญหาเบื้องต้น</button>
         </div>
         <form id="create-form" onsubmit="handleCreateTicket(event)" class="p-6 space-y-6">
           <div>
@@ -127,6 +149,8 @@
             <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">2. ข้อมูลปัญหา</h3>
             <div><label class="lbl">ประเภทของเรื่อง <span class="text-red-500">*</span></label>
               <select id="form-category" required onchange="onCategoryChange()" class="inp"><option value="">-- เลือกประเภทปัญหา --</option></select></div>
+            <div id="form-sub-wrap" class="hidden"><label class="lbl"><span id="form-sub-label">ตัวเลือกเพิ่มเติม</span> <span class="text-red-500">*</span></label>
+              <select id="form-subcategory" class="inp"></select></div>
             <div><label class="lbl">หัวข้อเรื่อง <span class="text-red-500">*</span></label><input id="form-title" required placeholder="เช่น เปิดโปรแกรม ERP ไม่ได้" class="inp"></div>
             <div><label class="lbl">รายละเอียด <span class="text-red-500">*</span></label>
               <textarea id="form-desc" required rows="4" placeholder="อาการที่พบ ขั้นตอนก่อนเกิดปัญหา หรือข้อความ Error ที่ปรากฏ" class="inp"></textarea></div>
@@ -139,15 +163,24 @@
         </form>
       </div>
 
-      <!-- Popup แนะนำวิธีแก้ปัญหาเบื้องต้น (แสดงข้างฟอร์มบนจอใหญ่ / เด้งจากด้านล่างบนมือถือ) -->
+      <!-- แผงวิธีแก้ปัญหาเบื้องต้น (แสดงข้างฟอร์มบนจอใหญ่ / เด้งจากด้านล่างบนมือถือ) — ค้นหาได้เหมือนหน้าแก้ปัญหาเบื้องต้น -->
       <aside id="kb-tip" class="hidden">
         <div class="bg-white border-2 border-amber-300 rounded-t-2xl lg:rounded-2xl shadow-2xl lg:shadow-lg flex flex-col overflow-hidden" style="max-height:inherit">
-          <div class="bg-amber-100 px-4 py-3 flex justify-between items-start gap-2 shrink-0">
-            <div class="min-w-0">
-              <p class="text-sm font-bold text-amber-900">💡 ลองแก้ปัญหาเบื้องต้นก่อนแจ้ง</p>
-              <p id="kb-tip-cat" class="text-xs text-amber-800 mt-0.5"></p>
+          <div class="bg-amber-100 px-4 py-3 shrink-0 space-y-2">
+            <div class="flex justify-between items-start gap-2">
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-amber-900">💡 วิธีแก้ปัญหาเบื้องต้น</p>
+                <p id="kb-tip-count" class="text-xs text-amber-800 mt-0.5"></p>
+              </div>
+              <button type="button" onclick="hideKBTip()" aria-label="ปิด" class="text-xl leading-none text-amber-800 hover:opacity-70 shrink-0">✕</button>
             </div>
-            <button type="button" onclick="hideKBTip()" aria-label="ปิด" class="text-xl leading-none text-amber-800 hover:opacity-70 shrink-0">✕</button>
+            <input id="kb-tip-search" type="search" oninput="renderKBPanel()" placeholder="🔍 ค้นหา เช่น ปริ้นไม่ออก, Wi-Fi..." class="inp text-sm" style="padding-top:.5rem;padding-bottom:.5rem">
+            <div id="kb-tip-scope" class="hidden">
+              <div class="flex items-center justify-between gap-2 text-xs bg-white/70 rounded-lg px-2.5 py-1.5">
+                <span id="kb-tip-scope-text" class="min-w-0 truncate"></span>
+                <button type="button" onclick="clearKBScope()" class="shrink-0 font-semibold text-blue-700 hover:underline">ดูทั้งหมด</button>
+              </div>
+            </div>
           </div>
           <div id="kb-tip-list" class="p-3 space-y-3 overflow-y-auto"></div>
           <p class="px-4 py-2 text-[11px] text-slate-500 bg-slate-50 border-t shrink-0">ทำตามแล้วยังไม่หาย? กรอกแจ้งปัญหาต่อได้เลย</p>
@@ -157,7 +190,7 @@
     </section>
 
     <!-- ===== DETAIL VIEW ===== -->
-    <section id="detail-view" class="hidden space-y-5">
+    <section id="detail-view" class="hidden space-y-5 max-w-7xl mx-auto">
       <button onclick="showListView()" class="text-blue-600 hover:text-blue-700 font-medium text-sm">← กลับไปยังรายการ</button>
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -236,7 +269,7 @@
             <div><label class="lbl">ปี (พ.ศ.)</label><select id="dash-year" onchange="renderDashboard()" class="inp"></select></div>
             <div><label class="lbl">เดือน</label><select id="dash-month" onchange="renderDashboard()" class="inp"></select></div>
             <div class="col-span-2 md:col-span-1"><label class="lbl">ฝ่าย</label><select id="dash-dept" onchange="renderDashboard()" class="inp"></select></div>
-            <div class="col-span-2 md:col-span-2"><label class="lbl">ประเภทปัญหา</label><select id="dash-cat" onchange="renderDashboard()" class="inp"></select></div>
+            <div class="col-span-2 md:col-span-2"><label class="lbl">ประเภทปัญหา</label><select id="dash-cat" onchange="onDashCatChange()" class="inp"></select></div>
           </div>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -488,6 +521,7 @@ function enterApp() {
     : (session.user.department ? '📋 รายการแจ้งปัญหาของฝ่าย ' + session.user.department : '📋 รายการแจ้งปัญหาของคุณ');
   $('nav-users').classList.toggle('hidden', !isIT());
   $('nav-dashboard').classList.toggle('hidden', !isIT());
+  typeFilter = 'all';
   $('kb-add-btn').classList.toggle('hidden', !isIT());
   showListView();
 }
@@ -520,6 +554,7 @@ function showPasswordView() { $('pw-form').reset(); showOnly('password-view', 'n
 function showUsersView()    { showOnly('users-view', 'nav-users'); newUserForm(); loadUsers(); }
 function showCreateView() {
   $('create-form').reset();
+  updateSubField();
   hideKBTip();
   fetchKB().catch(() => {});   // โหลดคู่มือเตรียมไว้เงียบ ๆ
   $('form-name').value = session.user.name || '';
@@ -554,21 +589,83 @@ async function loadTickets() {
   finally { $('loading-list').classList.add('hidden'); renderTicketList(); }
 }
 
+const STATUS_BADGE = {
+  'New':'bg-blue-50 text-blue-700 ring-1 ring-blue-200', 'In Progress':'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
+  'Pending':'bg-orange-50 text-orange-700 ring-1 ring-orange-200', 'Resolved':'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
+  'Closed':'bg-slate-100 text-slate-600 ring-1 ring-slate-200'
+};
+const statusBadge = st => `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${STATUS_BADGE[st] || 'bg-slate-100 text-slate-600'}">${STATUS_ICON[st] || '⚪'} ${esc(st)}</span>`;
+const deptBadge   = d  => `<span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold whitespace-nowrap">${esc(d)}</span>`;
+// ป้ายประเภทปัญหา: มุมมอง IT ใช้สีตามประเภท ITIL (แดง=Incident, เขียว=Request) / ผู้ใช้ทั่วไปใช้สีฟ้าเหมือนเดิม
+const TYPE_PILL = { incident:'bg-red-50 text-red-700 ring-1 ring-red-200', request:'bg-green-50 text-green-700 ring-1 ring-green-200', unclassified:'bg-slate-100 text-slate-600 ring-1 ring-slate-200' };
+const subBadge = t => subOf(t) ? `<span class="inline-block align-middle ml-1 px-1.5 py-0.5 rounded-md bg-white ring-1 ring-slate-300 text-slate-700 text-[10px] font-semibold whitespace-nowrap">${esc(subOf(t))}</span>` : '';
+const catBadge = (c, t) => `<span class="inline-block align-middle truncate px-2 py-0.5 rounded-full text-[11px] ${(t && isIT()) ? TYPE_PILL[ticketType(t)] : 'bg-blue-50 text-blue-700'}" style="max-width:10rem" title="${esc(c || '-')}">${esc(c || '-')}</span>`;
+
+// ----- ตัวกรองประเภท ITIL (เฉพาะฝ่าย IT) -----
+let typeFilter = 'all';
+const TYPE_BTN = {
+  all:          { label: 'รวมทั้งหมด',      cls: 'bg-blue-600 hover:bg-blue-700 ring-blue-400',   tip: 'ทุกประเภท' },
+  incident:     { label: 'Incident',        cls: 'bg-red-600 hover:bg-red-700 ring-red-400',      tip: 'Incident: บริการ/อุปกรณ์ที่เคยใช้ได้ขัดข้องหรือด้อยคุณภาพ' },
+  request:      { label: 'Service Request', cls: 'bg-green-600 hover:bg-green-700 ring-green-400', tip: 'Service Request: คำขอใช้บริการมาตรฐาน เช่น ขอสิทธิ์ ขอติดตั้ง ขอสร้าง รีเซ็ตรหัส' },
+  unclassified: { label: 'รอคัดแยก',        cls: 'bg-slate-500 hover:bg-slate-600 ring-slate-400', tip: 'หมวดหมู่ที่ยังไม่ได้จัดประเภท ITIL (เพิ่มได้ที่ CATEGORY_TYPE)' }
+};
+function setTypeFilter(k) { typeFilter = k; renderTicketList(); }
+function renderTypeFilter() {
+  $('type-filter-wrap').classList.toggle('hidden', !isIT());
+  if (!isIT()) return;
+  const n = { all: tickets.length, incident: 0, request: 0, unclassified: 0 };
+  tickets.forEach(t => n[ticketType(t)]++);
+  if (typeFilter === 'unclassified' && !n.unclassified) typeFilter = 'all';
+  $('type-filter-bar').innerHTML = ['all', 'incident', 'request', 'unclassified']
+    .filter(k => k !== 'unclassified' || n.unclassified > 0)        // "รอคัดแยก" แสดงเมื่อมีรายการเท่านั้น
+    .map(k => `<button type="button" onclick="setTypeFilter('${k}')" title="${esc(TYPE_BTN[k].tip)}" aria-pressed="${typeFilter === k}"
+      class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white transition ${TYPE_BTN[k].cls} ${typeFilter === k ? 'ring-2 ring-offset-2 shadow-md' : 'opacity-55 hover:opacity-100'}">
+      ${TYPE_BTN[k].label}<span class="bg-white/25 rounded-full px-2 py-0.5 text-xs">${n[k]}</span></button>`).join('');
+}
+const personText  = (n, empty) => n ? `<span class="text-slate-700">${esc(n)}</span>` : `<span class="text-slate-300">${empty}</span>`;
+function splitDate(s) { const m = String(s || '').match(/^(\S+)\s+(\S+)/); return m ? [m[1], m[2]] : [s || '-', '']; }
+
 function renderTicketList() {
   const q = $('search-input').value.trim().toLowerCase();
-  const list = q ? tickets.filter(t => [t.ID, t.Title, t.Category, t.Name, t.Assigned, t.ClosedBy].some(x => String(x).toLowerCase().includes(q))) : tickets;
-  $('ticket-list-body').innerHTML = list.map(t => `
-    <tr class="border-b border-slate-200 hover:bg-slate-50 cursor-pointer" onclick="showDetailView('${esc(t.ID)}')">
-      <td class="px-3 py-3 font-mono font-bold text-blue-600 whitespace-nowrap">${esc(t.ID)}</td>
-      <td class="px-3 py-3 max-w-xs truncate">${esc(t.Title)}</td>
-      <td class="px-3 py-3 text-xs text-slate-600 min-w-[10rem]">${esc(t.Category || '-')}</td>
-      <td class="px-3 py-3 text-slate-600">${esc(t.Name)}</td>
-      <td class="px-3 py-3 text-xs whitespace-nowrap">${t.Assigned ? esc(t.Assigned) : '<span class="text-slate-400">ยังไม่มอบหมาย</span>'}</td>
-      <td class="px-3 py-3 text-xs whitespace-nowrap">${t.ClosedBy ? esc(t.ClosedBy) : '<span class="text-slate-300">-</span>'}</td>
-      <td class="px-3 py-3 text-xs whitespace-nowrap">${STATUS_ICON[t.Status] || '⚪'} ${esc(t.Status)}</td>
-      <td class="px-3 py-3 text-xs text-slate-500 whitespace-nowrap">${esc(t.LoggedDate)}</td>
-      <td class="px-3 py-3 text-center"><span class="text-blue-600 text-xs font-semibold hover:underline">ดูรายละเอียด</span></td>
-    </tr>`).join('');
+  renderTypeFilter();
+  const tf = isIT() ? typeFilter : 'all';
+  const base = tf === 'all' ? tickets : tickets.filter(t => ticketType(t) === tf);
+  const list = q ? base.filter(t => [t.ID, t.Title, t.Category, t.Name, deptOf(t), t.Assigned, t.ClosedBy].some(x => String(x || '').toLowerCase().includes(q))) : base;
+  $('list-count').innerText = (q || tf !== 'all') ? `พบ ${list.length} จาก ${tickets.length} รายการ` : `${tickets.length} รายการ`;
+
+  $('ticket-list-body').innerHTML = list.map(t => {
+    const [d, tm] = splitDate(t.LoggedDate);
+    return `
+    <tr class="hover:bg-blue-50/50 cursor-pointer transition-colors" onclick="showDetailView('${esc(t.ID)}')">
+      <td class="px-3 py-2.5 font-mono text-xs font-bold text-blue-600 whitespace-nowrap">${esc(t.ID)}</td>
+      <td class="px-3 py-2.5 font-medium"><div class="truncate" style="max-width:clamp(10rem,22vw,24rem)" title="${esc(t.Title)}">${esc(t.Title)}</div></td>
+      <td class="px-3 py-2.5">${catBadge(t.Category, t)}${subBadge(t)}</td>
+      <td class="px-3 py-2.5"><div class="truncate text-slate-700" style="max-width:9rem" title="${esc(t.Name)}">${esc(t.Name)}</div></td>
+      <td class="px-3 py-2.5">${deptBadge(deptOf(t))}</td>
+      <td class="px-3 py-2.5 text-xs whitespace-nowrap">${personText(t.Assigned, 'ยังไม่มอบหมาย')}</td>
+      <td class="px-3 py-2.5 text-xs whitespace-nowrap">${personText(t.ClosedBy, '-')}</td>
+      <td class="px-3 py-2.5">${statusBadge(t.Status)}</td>
+      <td class="px-3 py-2.5 whitespace-nowrap"><div class="text-xs text-slate-700">${esc(d)}</div><div class="text-[11px] text-slate-400">${esc(tm)}</div></td>
+      <td class="px-3 py-2.5"><span class="inline-block px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold text-blue-600 whitespace-nowrap">เปิด ›</span></td>
+    </tr>`;
+  }).join('');
+
+  $('ticket-card-list').innerHTML = list.map(t => {
+    const [d, tm] = splitDate(t.LoggedDate);
+    return `
+    <div class="cursor-pointer bg-white border border-slate-200 hover:border-blue-300 hover:shadow-md transition rounded-xl p-4 space-y-2.5" onclick="showDetailView('${esc(t.ID)}')">
+      <div class="flex justify-between items-center gap-2"><span class="font-mono text-xs font-bold text-blue-600">${esc(t.ID)}</span>${statusBadge(t.Status)}</div>
+      <p class="font-semibold leading-snug line-clamp-2">${esc(t.Title)}</p>
+      <div>${catBadge(t.Category, t)}${subBadge(t)}</div>
+      <div class="grid grid-cols-2 gap-x-3 gap-y-2 text-xs pt-2.5 border-t border-slate-100">
+        <div class="min-w-0"><span class="text-slate-400 block">ผู้แจ้ง</span><span class="font-medium text-slate-700">${esc(t.Name)}</span> ${deptBadge(deptOf(t))}</div>
+        <div><span class="text-slate-400 block">วันที่แจ้ง</span><span class="text-slate-700">${esc(d)} ${esc(tm)}</span></div>
+        <div><span class="text-slate-400 block">ผู้รับงาน</span>${personText(t.Assigned, 'ยังไม่มอบหมาย')}</div>
+        <div><span class="text-slate-400 block">ผู้จบงาน</span>${personText(t.ClosedBy, '-')}</div>
+      </div>
+    </div>`;
+  }).join('');
+
   $('ticket-table-container').classList.toggle('hidden', list.length === 0);
   $('no-ticket-msg').classList.toggle('hidden', list.length > 0);
 }
@@ -618,7 +715,8 @@ async function handleCreateTicket(e) {
     const r = await api('addTicket', {
       localIP: ip.localIP, publicIP: ip.publicIP,
       name: $('form-name').value.trim(), dept: $('form-dept').value.trim(), contact: $('form-contact').value.trim(),
-      category: $('form-category').value, title: $('form-title').value.trim(), desc: $('form-desc').value.trim()
+      category: $('form-category').value, subCategory: SUBCATEGORIES[$('form-category').value] ? $('form-subcategory').value : '',
+      title: $('form-title').value.trim(), desc: $('form-desc').value.trim()
     });
     alert(`✅ แจ้งปัญหาสำเร็จ!\nหมายเลข Incident: ${r.ticketId}`);
     showListView();
@@ -629,7 +727,7 @@ async function handleCreateTicket(e) {
 function renderTicketDetail(id) {
   const t = tickets.find(x => x.ID === id); if (!t) return;
   $('detail-id').innerText = t.ID;
-  $('detail-category').innerText = '🏷️ ' + (t.Category || '-');
+  $('detail-category').innerText = '🏷️ ' + (t.Category || '-') + (subOf(t) ? '  ›  ' + subOf(t) : '');
   $('detail-status-badge').innerText = (STATUS_ICON[t.Status] || '⚪') + ' ' + t.Status;
   $('detail-title').innerText = t.Title;
   $('detail-name').innerText = t.Name || '-';
@@ -757,6 +855,43 @@ const CATEGORIES = [
   'อื่น ๆ'
   
 ].map(c => c.trim()).filter((c, i, a) => c && a.indexOf(c) === i);   // ตัดช่องว่างหัว-ท้าย และตัดรายการซ้ำ (เช่น ERP) อัตโนมัติ
+
+// ===== คัดแยกตามหลัก ITIL =====
+// Incident        = เหตุการณ์ที่ทำให้บริการ/อุปกรณ์ที่เคยใช้ได้ "ขัดข้องหรือด้อยคุณภาพ" → ต้องกู้บริการกลับมาโดยเร็ว
+// Service Request = คำขอ "ใช้บริการมาตรฐาน" ที่ผู้ใช้ร้องขอ เช่น ขอสิทธิ์ ขอติดตั้ง ขอสร้าง รีเซ็ตรหัส → ไม่ใช่ของเสีย
+// หมวดที่ไม่อยู่ในตารางนี้ (เช่น "อื่น ๆ" หรือหมวดที่เพิ่มใหม่) จะแสดงเป็น "รอคัดแยก" — เพิ่มชื่อหมวดลงตารางนี้เพื่อจัดประเภท
+const CATEGORY_TYPE = {
+  // --- Incident ---
+  'อุปกรณ์คอมพิวเตอร์ / จอภาพ / เมาส์ / คีย์บอร์ด': 'incident',
+  'โปรแกรม Microsoft Office / 365': 'incident',
+  'อินเทอร์เน็ต / Wi-Fi': 'incident',
+  'เครื่องพิมพ์ / สแกนเนอร์': 'incident',
+  'โทรศัพท์': 'incident',
+  'ERP': 'incident',
+  'CCTV': 'incident',
+  'VPN': 'incident',
+  'Autodesk / CAD / โปรแกรมออกแบบต่าง ๆ': 'incident',
+  // --- Service Request ---
+  'บัญชีผู้ใช้ / สิทธิ์ใช้งาน / ลืมรหัสผ่าน': 'request',
+  'รหัสเข้าคอมพิวเตอร์ / AD User': 'request',
+  'กู้ไฟล์/ข้อมูลหาย': 'request',
+  'ลงโปรแกรมเพิ่มเติม': 'request',
+  'สร้าง Folder': 'request',
+  'สิทธิ์การเข้าถึง Folder': 'request',
+  // --- ชื่อหมวดเดิมที่เลิกใช้แล้ว (Ticket เก่ายังใช้ชื่อเหล่านี้อยู่) ---
+  'โปรแกรมระบบงาน / ERP / Microsoft Office': 'incident',
+  'ระบบเครือข่าย / อินเทอร์เน็ต / Wi-Fi / VPN': 'incident'
+};
+const ticketType = t => CATEGORY_TYPE[String(t.Category || '').trim()] || 'unclassified';
+
+// ===== ตัวเลือกเพิ่มเติมของแต่ละประเภทปัญหา =====
+// ประเภทที่อยู่ในตารางนี้ จะมีช่องเลือกเพิ่ม (บังคับเลือก) ในฟอร์มแจ้งปัญหา และแสดงแยกใน Dashboard เมื่อเลือกประเภทนั้น
+// อยากให้ประเภทอื่นมีตัวเลือกย่อย → เพิ่มบรรทัดใหม่ที่นี่ได้เลย (ชื่อประเภทต้องตรงกับใน CATEGORIES)
+const SUBCATEGORIES = {
+  'โปรแกรม Microsoft Office / 365': { label: 'โปรแกรมที่พบปัญหา', items: ['Word', 'Excel', 'PowerPoint', 'SharePoint', 'Outlook'] }
+};
+const NO_SUB = 'ไม่ระบุ';
+const subOf = t => String(t.SubCategory || '').trim();
 // รายการฝ่าย — แก้ที่นี่ที่เดียว ฟอร์มสร้างผู้ใช้ ฟอร์มแจ้งปัญหา และ Dashboard จะอัปเดตตาม
 const DEPARTMENTS = ['IT', 'HR', 'SCD', 'DVD', 'CXD', 'SAD', 'PMO', 'PSD'];
 const deptOf = t => {
@@ -787,6 +922,7 @@ const STATUS_COLOR = { 'New':'#3b82f6', 'In Progress':'#eab308', 'Pending':'#f97
 const OPEN_STATUS = ['New','In Progress','Pending'];
 const DONE_STATUS = ['Resolved','Closed'];
 let dashInit = false;
+let dashSub = '';     // ตัวเลือกย่อยที่กำลังกรองอยู่ (เช่น Excel) — ใช้ได้เมื่อเลือกประเภทที่มี SUBCATEGORIES
 
 const catOf = t => String(t.Category || '').trim() || 'ไม่ระบุ';
 
@@ -842,8 +978,10 @@ function fillDashFilters() {
 
 function setDashThisMonth() { const n = new Date(); $('dash-year').value = n.getFullYear(); $('dash-month').value = n.getMonth() + 1; renderDashboard(); }
 function setDashThisYear()  { $('dash-year').value = new Date().getFullYear(); $('dash-month').value = ''; renderDashboard(); }
-function resetDashExtra()   { $('dash-cat').value = ''; $('dash-dept').value = ''; renderDashboard(); }
-function toggleDashCat(c)   { $('dash-cat').value = $('dash-cat').value === c ? '' : c; renderDashboard(); }
+function resetDashExtra()   { $('dash-cat').value = ''; $('dash-dept').value = ''; dashSub = ''; renderDashboard(); }
+function onDashCatChange()  { dashSub = ''; renderDashboard(); }
+function toggleDashCat(c)   { $('dash-cat').value = $('dash-cat').value === c ? '' : c; dashSub = ''; renderDashboard(); }
+function toggleDashSub(x)   { dashSub = dashSub === x ? '' : x; renderDashboard(); }
 
 function renderDashboard() {
   const y = +$('dash-year').value, m = $('dash-month').value, cat = $('dash-cat').value, dept = $('dash-dept').value;
@@ -854,12 +992,16 @@ function renderDashboard() {
   let py = y, pm = '', prevLabel = 'ปีก่อน';
   if (m !== '') { prevLabel = 'เดือนก่อน'; pm = +m - 1; py = y; if (pm === 0) { pm = 12; py = y - 1; } }
 
+  const subDef = SUBCATEGORIES[cat];
+  if (!subDef) dashSub = '';
+  const sub = dashSub;
   const byDept = r => !dept || deptOf(r.t) === dept;
+  const bySub  = r => !sub || (subOf(r.t) || NO_SUB) === sub;
   const period = rows.filter(r => inPeriod(r, y, m) && byDept(r));          // ตามฝ่าย ทุกประเภท
-  const scope  = cat ? period.filter(r => catOf(r.t) === cat) : period;     // ตามตัวกรองประเภท
-  const prevScope = rows.filter(r => inPeriod(r, py, pm) && byDept(r) && (!cat || catOf(r.t) === cat));
+  const scope  = (cat ? period.filter(r => catOf(r.t) === cat) : period).filter(bySub);   // ตามประเภท (+ตัวเลือกย่อย)
+  const prevScope = rows.filter(r => inPeriod(r, py, pm) && byDept(r) && (!cat || catOf(r.t) === cat) && bySub(r));
 
-  $('dash-period-text').innerText = 'ข้อมูลของ ' + (m ? 'เดือน' + MONTHS_TH[+m - 1] + ' ' : 'ทั้งปี ') + 'พ.ศ. ' + (y + 543) + ' · ฝ่าย: ' + (dept || 'ทุกฝ่าย') + ' · ประเภท: ' + (cat || 'ทุกประเภท') + ' (นับตามวันที่แจ้ง)';
+  $('dash-period-text').innerText = 'ข้อมูลของ ' + (m ? 'เดือน' + MONTHS_TH[+m - 1] + ' ' : 'ทั้งปี ') + 'พ.ศ. ' + (y + 543) + ' · ฝ่าย: ' + (dept || 'ทุกฝ่าย') + ' · ประเภท: ' + (cat || 'ทุกประเภท') + (sub ? ' › ' + sub : '') + ' (นับตามวันที่แจ้ง)';
   $('dash-empty').classList.toggle('hidden', period.length > 0);
 
   // ----- KPI -----
@@ -898,6 +1040,25 @@ function renderDashboard() {
     const medal = n > 0 && i < 3 ? ['🥇', '🥈', '🥉'][i] : '';
     const pct = period.length ? Math.round(n / period.length * 100) : 0;
     const color = i === 0 && n > 0 ? '#ef4444' : '#3b82f6';
+    let subBlock = '';
+    if (sel && subDef) {
+      const catRows = period.filter(r => catOf(r.t) === c);
+      const sc2 = {}; subDef.items.forEach(x => sc2[x] = 0);
+      catRows.forEach(r => { const k = subOf(r.t) || NO_SUB; sc2[k] = (sc2[k] || 0) + 1; });
+      const subRanked = Object.entries(sc2).filter(([k, v]) => k !== NO_SUB || v > 0).sort((a, b) => b[1] - a[1]);
+      const smax = Math.max(1, ...subRanked.map(x => x[1]));
+      subBlock = `
+      <div class="ml-5 mt-1 mb-2 pl-3 border-l-2 border-blue-200 space-y-1">
+        <p class="text-[11px] text-slate-400">แยกตาม${esc(subDef.label)} · คลิกเพื่อกรองเฉพาะรายการ</p>
+        ${subRanked.map(([k, v]) => `
+        <button type="button" data-sub="${esc(k)}" onclick="toggleDashSub(this.dataset.sub)"
+          class="rank-row w-full text-left p-1.5 rounded-md hover:bg-slate-50 ${sub === k ? 'ring-2 ring-indigo-400 bg-indigo-50' : ''} ${sub && sub !== k ? 'opacity-40' : ''}">
+          <div class="flex justify-between gap-3 text-xs"><span class="min-w-0">${esc(k)}</span>
+            <span class="shrink-0 font-semibold">${v} <span class="font-normal text-slate-400">(${catRows.length ? Math.round(v / catRows.length * 100) : 0}%)</span></span></div>
+          <div class="h-1.5 bg-slate-100 rounded-full mt-1 overflow-hidden"><div class="h-full rounded-full" style="width:${v / smax * 100}%;background:#6366f1"></div></div>
+        </button>`).join('')}
+      </div>`;
+    }
     return `
     <button type="button" data-cat="${esc(c)}" onclick="toggleDashCat(this.dataset.cat)"
       class="rank-row w-full text-left p-2 rounded-lg hover:bg-slate-50 ${sel ? 'ring-2 ring-blue-500 bg-blue-50' : ''} ${dim ? 'opacity-40' : ''}">
@@ -906,7 +1067,7 @@ function renderDashboard() {
         <span class="shrink-0 font-semibold">${n} <span class="text-xs font-normal text-slate-400">(${pct}%)</span></span>
       </div>
       <div class="h-2.5 bg-slate-100 rounded-full mt-1.5 overflow-hidden"><div class="h-full rounded-full" style="width:${n / max * 100}%;background:${color}"></div></div>
-    </button>`;
+    </button>${subBlock}`;
   }).join('');
 
   // ----- Status -----
@@ -956,7 +1117,7 @@ function renderDashboard() {
     <tr class="border-b border-slate-100 hover:bg-slate-50 cursor-pointer" onclick="showDetailView('${esc(t.ID)}')">
       <td class="px-3 py-2 font-mono font-bold text-blue-600 whitespace-nowrap">${esc(t.ID)}</td>
       <td class="px-3 py-2 max-w-xs truncate">${esc(t.Title)}</td>
-      <td class="px-3 py-2 text-xs text-slate-600">${esc(catOf(t))}</td>
+      <td class="px-3 py-2 text-xs text-slate-600">${esc(catOf(t))}${subOf(t) ? ' <span class="font-semibold text-indigo-600">› ' + esc(subOf(t)) + '</span>' : ''}</td>
       <td class="px-3 py-2 text-slate-600 whitespace-nowrap">${esc(t.Name)}</td>
       <td class="px-3 py-2 text-xs font-semibold">${esc(deptOf(t))}</td>
       <td class="px-3 py-2 text-xs whitespace-nowrap">${STATUS_ICON[t.Status] || '⚪'} ${esc(t.Status)}</td>
@@ -1004,25 +1165,61 @@ function renderKB() {
 }
 
 
-// ----- Popup แนะนำวิธีแก้ปัญหาเบื้องต้น (หน้าแจ้งปัญหา) -----
+// ----- แผงวิธีแก้ปัญหาเบื้องต้นข้างฟอร์มแจ้งปัญหา -----
+let kbTipScope = '';        // ประเภทที่กำลังกรองอยู่ ('' = แสดงทั้งหมด)
+let kbLoadFailed = false;
+const kbPanelOpen = () => !$('kb-tip').classList.contains('hidden');
+const kbCatOf = k => String(k.category || '').trim();
+
 function hideKBTip() {
   $('kb-tip').classList.add('hidden');
   $('create-wrap').classList.remove('with-tip');
+  $('kb-toggle-btn').innerText = 'ดูวิธีแก้ปัญหาเบื้องต้น';
+  kbTipScope = ''; $('kb-tip-search').value = '';
 }
-async function onCategoryChange() {
+function openKBPanel(scope) {
+  kbTipScope = scope || '';
+  $('create-wrap').classList.add('with-tip');
+  $('kb-tip').classList.remove('hidden');
+  $('kb-toggle-btn').innerText = '✕ ซ่อนแผงวิธีแก้ปัญหา';
+  renderKBPanel();
+  if (!kbLoaded) {   // ยังไม่เคยโหลดคู่มือ → โหลดแล้ววาดใหม่
+    fetchKB().then(() => { kbLoadFailed = false; }).catch(() => { kbLoadFailed = true; }).finally(() => { if (kbPanelOpen()) renderKBPanel(); });
+  }
+}
+// ปุ่มในแถบสีเหลือง: เปิด/ปิดแผง (ถ้าเลือกประเภทที่มีคู่มืออยู่แล้ว จะกรองเฉพาะประเภทนั้นให้ก่อน)
+function toggleKBPanel() {
+  if (kbPanelOpen()) return hideKBTip();
   const cat = $('form-category').value;
-  if (!cat) return hideKBTip();
-  if (!kbLoaded) { try { await fetchKB(); } catch (e) { return; } }
-  if ($('form-category').value !== cat) return;   // ผู้ใช้เปลี่ยนประเภทระหว่างรอโหลด
-  renderKBTip(cat);
+  openKBPanel(cat && kbItems.some(k => k.active && kbCatOf(k) === cat) ? cat : '');
+  if (window.matchMedia && window.matchMedia('(min-width:1024px)').matches) $('kb-tip-search').focus();   // มือถือไม่โฟกัสอัตโนมัติ กันแป้นพิมพ์บังจอ
 }
-function renderKBTip(cat) {
-  const items = kbItems.filter(k => k.active && String(k.category || '').trim() === cat);
-  if (!items.length) return hideKBTip();
-  $('kb-tip-cat').innerText = '🏷️ ' + cat + ' · พบ ' + items.length + ' วิธี';
+function clearKBScope() { kbTipScope = ''; renderKBPanel(); }
+
+function renderKBPanel() {
+  const q = $('kb-tip-search').value.trim().toLowerCase();
+  let items = kbItems.filter(k => k.active);
+  if (kbTipScope) items = items.filter(k => kbCatOf(k) === kbTipScope);
+  if (q) items = items.filter(k => [k.id, k.title, k.category, k.symptoms, k.steps].some(x => String(x || '').toLowerCase().includes(q)));
+
+  $('kb-tip-scope').classList.toggle('hidden', !kbTipScope);
+  $('kb-tip-scope-text').innerText = '🏷️ เฉพาะประเภท: ' + kbTipScope;
+  $('kb-tip-count').innerText = !kbLoaded ? '' : (q || kbTipScope) ? 'พบ ' + items.length + ' วิธี' : 'ทั้งหมด ' + items.length + ' วิธี';
+
+  if (!kbLoaded) {
+    $('kb-tip-list').innerHTML = `<p class="text-center text-sm text-slate-500 py-8">${kbLoadFailed ? '❌ โหลดคู่มือไม่สำเร็จ ลองปิดแล้วเปิดใหม่อีกครั้ง' : '⏳ กำลังโหลดคู่มือ...'}</p>`;
+    return;
+  }
+  if (!items.length) {
+    $('kb-tip-list').innerHTML = `<div class="text-center text-sm text-slate-500 py-8 space-y-2">
+      <p>${q ? 'ไม่พบคู่มือที่ตรงกับ “' + esc($('kb-tip-search').value.trim()) + '”' : (kbTipScope ? 'ยังไม่มีคู่มือสำหรับประเภทนี้' : 'ยังไม่มีคู่มือแก้ปัญหา')}</p>
+      ${kbTipScope ? '<button type="button" onclick="clearKBScope()" class="text-blue-700 font-semibold hover:underline text-xs">ดูคู่มือทั้งหมด</button>' : ''}</div>`;
+    return;
+  }
   $('kb-tip-list').innerHTML = items.map(k => `
     <div class="rounded-xl border border-slate-200 p-3 space-y-2">
       <p class="font-semibold text-sm leading-snug">📄 ${esc(k.title)}</p>
+      ${!kbTipScope && k.category ? `<div><span class="inline-block text-[11px] px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full">🏷️ ${esc(k.category)}</span></div>` : ''}
       <div class="text-xs"><span class="font-semibold text-slate-500">อาการ:</span>
         <div class="line-clamp-2 text-slate-600 whitespace-pre-wrap">${esc(k.symptoms)}</div></div>
       <div class="text-xs bg-slate-50 rounded-lg p-2">
@@ -1030,9 +1227,27 @@ function renderKBTip(cat) {
         <div class="line-clamp-4 text-slate-700 whitespace-pre-wrap">${esc(k.steps)}</div></div>
       <button type="button" onclick="openPDF('${esc(k.id)}')" class="w-full py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold">📖 อ่านวิธีแก้ไขฉบับเต็ม</button>
     </div>`).join('');
-  $('create-wrap').classList.add('with-tip');
-  $('kb-tip').classList.remove('hidden');
-  $('kb-tip').scrollTop = 0;
+  $('kb-tip-list').scrollTop = 0;
+}
+
+// แสดง/ซ่อนช่องตัวเลือกเพิ่มเติม ตามประเภทที่เลือก (กำหนดใน SUBCATEGORIES)
+function updateSubField() {
+  const def = SUBCATEGORIES[$('form-category').value], sel = $('form-subcategory');
+  $('form-sub-wrap').classList.toggle('hidden', !def);
+  sel.required = !!def;
+  sel.innerHTML = def ? `<option value="">-- เลือก${esc(def.label)} --</option>` + def.items.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('') : '';
+  if (def) $('form-sub-label').innerText = def.label;
+}
+
+async function onCategoryChange() {
+  updateSubField();
+  const cat = $('form-category').value;
+  if (!cat) { kbTipScope = ''; if (kbPanelOpen()) renderKBPanel(); return; }
+  if (!kbLoaded) { try { await fetchKB(); } catch (e) { return; } }
+  if ($('form-category').value !== cat) return;   // ผู้ใช้เปลี่ยนประเภทระหว่างรอโหลด
+  $('kb-tip-search').value = '';
+  if (kbItems.some(k => k.active && kbCatOf(k) === cat)) openKBPanel(cat);          // มีคู่มือของประเภทนี้ → เปิดแผงให้อัตโนมัติ
+  else { kbTipScope = ''; if (kbPanelOpen()) renderKBPanel(); }                    // ไม่มี → ไม่รบกวน (ถ้าเปิดค้างไว้ แสดงทั้งหมด)
 }
 
 // ----- เปิดอ่าน PDF -----
