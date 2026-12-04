@@ -240,14 +240,16 @@
         </div>
         <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4 h-fit">
           <h3 class="text-xs font-bold text-slate-400 uppercase">การจัดการสถานะ</h3>
+          <div id="close-card" class="hidden"></div>
           <div><label class="lbl">สถานะงาน</label>
             <select id="detail-status" onchange="onStatusChange()" class="inp !border-2 !border-blue-500 font-semibold">
               <option value="New">🔵 New</option><option value="In Progress">🟡 In Progress</option>
-              <option value="Pending">🟠 Pending</option><option value="Resolved">🟢 Resolved</option><option value="Closed">⚪ Closed</option>
-            </select></div>
+              <option value="Pending">🟠 Pending</option><option value="Resolved">🟢 Resolved</option>
+            </select>
+            <p id="status-hint" class="hidden text-[11px] text-slate-400 mt-1">Closed: ผู้แจ้งเป็นผู้ปิดงานเอง หลังให้คะแนนความพึงพอใจ</p></div>
           <div><label class="lbl">ผู้รับงาน</label><select id="detail-assigned" class="inp"></select></div>
           <div><label class="lbl">ผู้จบงาน</label><select id="detail-closedby" class="inp"></select>
-            <p id="detail-closedby-hint" class="text-[11px] text-slate-400 mt-1">เลือกได้เมื่อสถานะเป็น Resolved / Closed</p></div>
+            <p id="detail-closedby-hint" class="text-[11px] text-slate-400 mt-1">ผู้ที่แก้ไขงานจนเสร็จ — เลือกได้เมื่อสถานะเป็น Resolved</p></div>
           <hr class="border-slate-100">
           <div class="space-y-2 text-xs">
             <div><span class="text-slate-400 block">วันและเวลาที่แจ้ง</span><span id="detail-logged" class="font-medium"></span></div>
@@ -295,9 +297,21 @@
             </div>
             <div id="dash-rank" class="space-y-2"></div>
           </div>
-          <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-            <h3 class="font-bold mb-3">📌 สถานะงาน <span id="dash-status-scope" class="text-xs font-normal text-slate-400"></span></h3>
-            <div id="dash-status"></div>
+          <div class="lg:col-span-2 space-y-5">
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <h3 class="font-bold mb-3">📌 สถานะงาน <span id="dash-status-scope" class="text-xs font-normal text-slate-400"></span></h3>
+              <div id="dash-status"></div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+              <button type="button" id="dash-sat-toggle" onclick="toggleDashSat()" class="w-full text-left p-5 flex items-start justify-between gap-3 hover:bg-slate-50 disabled:hover:bg-white">
+                <div class="min-w-0">
+                  <h3 class="font-bold mb-2">⭐ ความพึงพอใจ <span id="dash-sat-scope" class="text-xs font-normal text-slate-400"></span></h3>
+                  <div id="dash-sat-overall"></div>
+                </div>
+                <span id="dash-sat-chevron" class="text-slate-400 text-lg leading-none mt-1">▾</span>
+              </button>
+              <div id="dash-sat-detail" class="hidden px-5 pb-5 pt-4 border-t border-slate-100"></div>
+            </div>
           </div>
         </div>
 
@@ -463,7 +477,7 @@
 // ==========================================
 // CONFIG — ใส่ Web app URL (ลงท้าย /exec)
 // ==========================================
-const API_URL = "https://script.google.com/macros/s/AKfycbwbRQnM1OMOi_typ9XZnr1DGiW_qotzBCsjaigy6hHP-ATzt1HnTmIB_6CDybBrTlpC8g/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbyFyEpbyJtqLcw-WXTcsG_Sd5MXyt5XGXeuSFppl7cA_-Qr76LT9yDI3nl_D8C5BepLNw/exec";
 const MAX_PDF_MB = 10;
 
 const STATUS_ICON = { 'New':'🔵', 'In Progress':'🟡', 'Pending':'🟠', 'Resolved':'🟢', 'Closed':'⚪' };
@@ -623,6 +637,7 @@ function renderTypeFilter() {
       ${TYPE_BTN[k].label}<span class="bg-white/25 rounded-full px-2 py-0.5 text-xs">${n[k]}</span></button>`).join('');
 }
 const personText  = (n, empty) => n ? `<span class="text-slate-700">${esc(n)}</span>` : `<span class="text-slate-300">${empty}</span>`;
+const closeHint = t => (t.Status === 'Resolved' && isRequester(t)) ? '<div class="text-[10px] font-semibold text-emerald-600 mt-0.5 whitespace-nowrap">⭐ รอคุณให้คะแนน/ปิดงาน</div>' : '';
 function splitDate(s) { const m = String(s || '').match(/^(\S+)\s+(\S+)/); return m ? [m[1], m[2]] : [s || '-', '']; }
 
 function renderTicketList() {
@@ -644,7 +659,7 @@ function renderTicketList() {
       <td class="px-3 py-2.5">${deptBadge(deptOf(t))}</td>
       <td class="px-3 py-2.5 text-xs whitespace-nowrap">${personText(t.Assigned, 'ยังไม่มอบหมาย')}</td>
       <td class="px-3 py-2.5 text-xs whitespace-nowrap">${personText(t.ClosedBy, '-')}</td>
-      <td class="px-3 py-2.5">${statusBadge(t.Status)}</td>
+      <td class="px-3 py-2.5">${statusBadge(t.Status)}${closeHint(t)}</td>
       <td class="px-3 py-2.5 whitespace-nowrap"><div class="text-xs text-slate-700">${esc(d)}</div><div class="text-[11px] text-slate-400">${esc(tm)}</div></td>
       <td class="px-3 py-2.5"><span class="inline-block px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold text-blue-600 whitespace-nowrap">เปิด ›</span></td>
     </tr>`;
@@ -657,6 +672,7 @@ function renderTicketList() {
       <div class="flex justify-between items-center gap-2"><span class="font-mono text-xs font-bold text-blue-600">${esc(t.ID)}</span>${statusBadge(t.Status)}</div>
       <p class="font-semibold leading-snug line-clamp-2">${esc(t.Title)}</p>
       <div>${catBadge(t.Category, t)}${subBadge(t)}</div>
+      ${closeHint(t)}
       <div class="grid grid-cols-2 gap-x-3 gap-y-2 text-xs pt-2.5 border-t border-slate-100">
         <div class="min-w-0"><span class="text-slate-400 block">ผู้แจ้ง</span><span class="font-medium text-slate-700">${esc(t.Name)}</span> ${deptBadge(deptOf(t))}</div>
         <div><span class="text-slate-400 block">วันที่แจ้ง</span><span class="text-slate-700">${esc(d)} ${esc(tm)}</span></div>
@@ -743,7 +759,10 @@ function renderTicketDetail(id) {
   $('detail-desc').innerText = t.Description || '-';
   $('detail-logged').innerText = t.LoggedDate || '-';
   $('detail-resolved').innerText = t.ResolvedDate || 'ยังไม่เสร็จสิ้น';
-  $('detail-status').value = t.Status || 'New';
+  const stSel = $('detail-status');
+  stSel.querySelectorAll('option[value="Closed"]').forEach(o => o.remove());          // IT เลือก Closed เองไม่ได้
+  if (t.Status === 'Closed') stSel.insertAdjacentHTML('beforeend', '<option value="Closed">⚪ Closed</option>');
+  stSel.value = t.Status || 'New';
   $('detail-precautions').value = t.Precautions || '';
   $('detail-rootcause').value = t.RootCause || '';
   $('detail-resolution').value = t.Resolution || '';
@@ -754,9 +773,11 @@ function renderTicketDetail(id) {
 
   const it = isIT();
   ['detail-precautions','detail-rootcause','detail-resolution'].forEach(f => $(f).readOnly = !it);
-  $('detail-status').disabled = !it;
+  $('detail-status').disabled = !it || t.Status === 'Closed';                         // ปิดแล้ว = ล็อกสถานะ
+  $('status-hint').classList.toggle('hidden', !it);
   $('detail-assigned').disabled = !it;
   syncClosedBy(false);
+  renderCloseCard(t);
   $('save-btn').classList.toggle('hidden', !it);
   $('new-worknote').classList.toggle('hidden', !it);
   $('readonly-badge').classList.toggle('hidden', it);
@@ -801,15 +822,71 @@ function onStatusChange() {
   syncClosedBy(true);
 }
 
+// ===== ผู้แจ้งปิดงานเอง: ต้อง Resolved + ให้คะแนน 1-5 + กดปิดและยืนยัน =====
+const RATING_LABELS = ['', 'ไม่พอใจมาก', 'ไม่พอใจ', 'ปานกลาง', 'พอใจ', 'พอใจมาก'];
+let closeRating = 0;
+const isRequester = t => !!session && String(t.Requester || '').toLowerCase() === String(session.user.username || '').toLowerCase();
+const ratingOf = t => { const n = parseInt(t.Rating, 10); return n >= 1 && n <= 5 ? n : 0; };
+const starsHTML = n => '<span class="text-amber-500">' + '★'.repeat(n) + '</span><span class="text-slate-300">' + '★'.repeat(5 - n) + '</span>';
+
+function renderCloseCard(t) {
+  closeRating = 0;
+  const mine = isRequester(t); let html = '';
+  if (t.Status === 'Resolved' && mine) {
+    html = `<div class="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-4 space-y-3">
+      <p class="text-sm font-bold text-emerald-800">✅ IT แก้ไขเสร็จแล้ว — โปรดยืนยันและปิดงาน</p>
+      <p class="text-xs text-emerald-900">ให้คะแนนความพึงพอใจต่อการแก้ไขปัญหานี้ก่อนปิดงาน</p>
+      <div id="rating-stars" class="flex gap-1">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-n="${n}" onclick="setCloseRating(${n})" aria-label="${n} คะแนน" class="text-3xl leading-none text-slate-300 hover:scale-110 transition">★</button>`).join('')}</div>
+      <p id="rating-label" class="text-xs text-slate-500">1 = ไม่พอใจมาก · 5 = พอใจมาก</p>
+      <button type="button" id="close-btn" onclick="confirmCloseTicket()" disabled class="w-full py-2.5 rounded-lg text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed">🔒 ปิดงาน (Close)</button>
+      <p class="text-[11px] text-slate-500">เมื่อปิดงานแล้วจะไม่สามารถแก้ไขหรือเปิดงานใหม่ได้</p></div>`;
+  } else if (t.Status === 'Resolved') {
+    html = `<div class="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600">⏳ รอผู้แจ้ง${isIT() ? ' (' + esc(t.Name || t.Requester) + ')' : ''}ให้คะแนนและปิดงาน</div>`;
+  } else if (t.Status === 'Closed') {
+    const n = ratingOf(t);
+    html = n ? `<div class="rounded-lg bg-amber-50 border border-amber-200 p-3 space-y-1">
+        <p class="text-xs font-bold text-amber-800">⭐ ความพึงพอใจของผู้แจ้ง</p>
+        <p class="text-xl leading-tight">${starsHTML(n)} <span class="text-sm font-semibold text-slate-700">${n}/5</span> <span class="text-xs text-slate-500">${RATING_LABELS[n]}</span></p>
+        ${t.ClosedDate ? `<p class="text-[11px] text-slate-500">ปิดงานโดยผู้แจ้ง เมื่อ ${esc(t.ClosedDate)}</p>` : ''}</div>`
+      : `<div class="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600">⚪ ปิดงานแล้ว (ปิดโดยเจ้าหน้าที่ IT — ไม่มีคะแนนความพึงพอใจ)</div>`;
+  } else if (mine) {
+    html = `<div class="rounded-lg bg-blue-50 border border-blue-100 p-3 text-xs text-blue-800">ℹ️ คุณจะปิดงานได้เมื่อ IT แก้ไขเสร็จ (สถานะ Resolved)</div>`;
+  }
+  $('close-card').innerHTML = html; $('close-card').classList.toggle('hidden', !html);
+}
+function setCloseRating(n) {
+  closeRating = n;
+  document.querySelectorAll('#rating-stars button').forEach(b => {
+    const on = +b.dataset.n <= n;
+    b.classList.toggle('text-amber-400', on); b.classList.toggle('text-slate-300', !on);
+  });
+  $('rating-label').innerText = n + ' = ' + RATING_LABELS[n];
+  $('close-btn').disabled = false;
+}
+async function confirmCloseTicket() {
+  const t = tickets.find(x => x.ID === selectedTicketId);
+  if (!t || !isRequester(t) || t.Status !== 'Resolved') return alert('⚠️ ไม่สามารถปิดงานนี้ได้');
+  if (!closeRating) return alert('⚠️ กรุณาให้คะแนนความพึงพอใจก่อนปิดงาน');
+  if (!confirm('ยืนยันปิดงาน ' + t.ID + ' ?\n\nคะแนนความพึงพอใจ: ' + closeRating + '/5 (' + RATING_LABELS[closeRating] + ')\n\nเมื่อปิดงานแล้วจะไม่สามารถแก้ไขหรือเปิดงานใหม่ได้')) return;
+  const btn = $('close-btn'); busy(btn, true, 'กำลังปิดงาน...');
+  try {
+    await api('closeTicket', { ID: t.ID, rating: closeRating });
+    alert('✅ ปิดงานเรียบร้อย ขอบคุณสำหรับคะแนนความพึงพอใจ');
+    await loadTickets();
+    showDetailView(t.ID);
+  } catch (err) { showErr(err, '❌ ปิดงานไม่สำเร็จ: '); }
+  finally { busy(btn, false); }
+}
+
 async function saveTicket() {
   const t = tickets.find(x => x.ID === selectedTicketId);
   if (!t || !isIT()) return alert('⚠️ คุณไม่มีสิทธิ์แก้ไข');
   const status = $('detail-status').value;
   const closing = status === 'Resolved' || status === 'Closed';
   if (closing && (!$('detail-rootcause').value.trim() || !$('detail-resolution').value.trim()))
-    return alert('⚠️ กรุณากรอก "สาเหตุของปัญหา" และ "วิธีการแก้ไข" ก่อนปิดงาน');
+    return alert('⚠️ กรุณากรอก "สาเหตุของปัญหา" และ "วิธีการแก้ไข" ก่อนเปลี่ยนสถานะเป็น Resolved');
   if (closing && !$('detail-closedby').value)
-    return alert('⚠️ กรุณาเลือก "ผู้จบงาน" ก่อนปิดงาน');
+    return alert('⚠️ กรุณาเลือก "ผู้จบงาน" ก่อนเปลี่ยนสถานะเป็น Resolved');
 
   const notes = [...t.workNotes];
   const newNote = $('new-worknote').value.trim();
@@ -824,7 +901,7 @@ async function saveTicket() {
       ResolvedDate: closing ? (t.ResolvedDate || new Date().toLocaleString('th-TH')) : t.ResolvedDate,
       WorkNotes: JSON.stringify(notes)
     });
-    alert('✅ บันทึกสำเร็จ');
+    alert('✅ บันทึกสำเร็จ' + (status === 'Resolved' && t.Status !== 'Resolved' ? '\n\nงานนี้จะถูกปิดเมื่อผู้แจ้งให้คะแนนความพึงพอใจและกดปิดงาน' : ''));
     await loadTickets();
     showDetailView(selectedTicketId);
   } catch (err) { showErr(err, '❌ บันทึกไม่สำเร็จ: '); }
@@ -922,6 +999,7 @@ const STATUS_COLOR = { 'New':'#3b82f6', 'In Progress':'#eab308', 'Pending':'#f97
 const OPEN_STATUS = ['New','In Progress','Pending'];
 const DONE_STATUS = ['Resolved','Closed'];
 let dashInit = false;
+let dashSatOpen = false;   // การ์ดความพึงพอใจ: กางดูแยกตามฝ่ายอยู่หรือไม่
 let dashSub = '';     // ตัวเลือกย่อยที่กำลังกรองอยู่ (เช่น Excel) — ใช้ได้เมื่อเลือกประเภทที่มี SUBCATEGORIES
 
 const catOf = t => String(t.Category || '').trim() || 'ไม่ระบุ';
@@ -979,6 +1057,12 @@ function fillDashFilters() {
 function setDashThisMonth() { const n = new Date(); $('dash-year').value = n.getFullYear(); $('dash-month').value = n.getMonth() + 1; renderDashboard(); }
 function setDashThisYear()  { $('dash-year').value = new Date().getFullYear(); $('dash-month').value = ''; renderDashboard(); }
 function resetDashExtra()   { $('dash-cat').value = ''; $('dash-dept').value = ''; dashSub = ''; renderDashboard(); }
+function toggleDashSat()    { dashSatOpen = !dashSatOpen; applyDashSatOpen(); }
+function applyDashSatOpen() {
+  const has = !$('dash-sat-toggle').disabled;
+  $('dash-sat-detail').classList.toggle('hidden', !(dashSatOpen && has));
+  $('dash-sat-chevron').innerText = (dashSatOpen && has) ? '▴' : '▾';
+}
 function onDashCatChange()  { dashSub = ''; renderDashboard(); }
 function toggleDashCat(c)   { $('dash-cat').value = $('dash-cat').value === c ? '' : c; dashSub = ''; renderDashboard(); }
 function toggleDashSub(x)   { dashSub = dashSub === x ? '' : x; renderDashboard(); }
@@ -1085,6 +1169,34 @@ function renderDashboard() {
           <span class="font-semibold">${n} <span class="text-xs font-normal text-slate-400">(${Math.round(n / scope.length * 100)}%)</span></span>
         </div>`).join('')}
     </div>` : '<p class="text-sm text-slate-400 text-center py-6">ไม่มีข้อมูล</p>';
+
+  // ----- ความพึงพอใจ (คะแนน 1-5 ที่ผู้แจ้งให้ตอนปิดงาน) : รวม + แยกฝ่าย -----
+  const rated = scope.filter(r => ratingOf(r.t));
+  const satColor = a => a >= 4 ? '#10b981' : a >= 3 ? '#f59e0b' : '#ef4444';
+  const satText  = a => a >= 4 ? 'text-emerald-600' : a >= 3 ? 'text-amber-600' : 'text-red-600';
+  const avgOf = arr => arr.reduce((a, r) => a + ratingOf(r.t), 0) / arr.length;
+  $('dash-sat-scope').innerText = (cat || dept) ? '(ตามตัวกรองที่เลือก)' : '(ทั้งหมด)';
+  $('dash-sat-toggle').disabled = !rated.length;
+  $('dash-sat-chevron').classList.toggle('hidden', !rated.length);
+  if (!rated.length) {
+    $('dash-sat-overall').innerHTML = '<p class="text-sm text-slate-400">ยังไม่มีข้อมูลความพึงพอใจในช่วงนี้</p>';
+    $('dash-sat-detail').innerHTML = '';
+  } else {
+    const avg = avgOf(rated);
+    $('dash-sat-overall').innerHTML = `
+      <div class="flex items-end gap-2 flex-wrap"><span class="text-4xl font-bold leading-none ${satText(avg)}">${avg.toFixed(1)}</span><span class="text-sm text-slate-400">/ 5</span>
+        <span class="text-xl leading-none ml-1">${starsHTML(Math.round(avg))}</span></div>
+      <p class="text-xs text-slate-500 mt-2">จากการประเมิน ${rated.length} เรื่อง · คลิกเพื่อดูแยกตามฝ่าย</p>`;
+    const g = {}; rated.forEach(r => { const d = deptOf(r.t); (g[d] = g[d] || []).push(r); });
+    const rows2 = Object.entries(g).map(([d, arr]) => ({ d, n: arr.length, avg: avgOf(arr) })).sort((a, b) => b.avg - a.avg || b.n - a.n);
+    $('dash-sat-detail').innerHTML = `<p class="text-xs font-semibold text-slate-500 mb-3">แยกตามฝ่าย (${rows2.length} ฝ่าย)</p><div class="space-y-3">` + rows2.map(x => `
+      <div>
+        <div class="flex justify-between items-baseline gap-3 text-sm"><span class="min-w-0 font-medium">${esc(x.d)}</span>
+          <span class="shrink-0"><span class="font-bold ${satText(x.avg)}">${x.avg.toFixed(1)}</span> <span class="text-xs text-slate-400">/ 5 · ${x.n} เรื่อง</span></span></div>
+        <div class="h-2 bg-slate-100 rounded-full mt-1 overflow-hidden"><div class="h-full rounded-full" style="width:${x.avg / 5 * 100}%;background:${satColor(x.avg)}"></div></div>
+      </div>`).join('') + '</div>';
+  }
+  applyDashSatOpen();
 
   // ----- Trend (รายวันถ้าเลือกเดือน / รายเดือนถ้าเลือกทั้งปี) -----
   let labels, series, unit;
